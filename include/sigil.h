@@ -372,6 +372,12 @@ typedef struct {
                                                    listed profile ignoring case. One that names none and that the
                                                    emulator could never list (Xenia: anything but 16 uppercase
                                                    hex digits, or the all-zero XUID) is SIGIL_ERR_INVALID_ARG */
+    const char *const        *empty_dirs;       /* relative paths under the root of folders that hold nothing,
+                                                   '/' separated, no trailing '/'; NULL for none. Collect on a
+                                                   layout with profiles gives each one in a game's folders a
+                                                   folder entry (a member whose name ends in '/') in the unit;
+                                                   no hash counts it. Restore never creates one */
+    size_t                    empty_dir_count;
 } sigil_save_request;
 
 typedef struct {

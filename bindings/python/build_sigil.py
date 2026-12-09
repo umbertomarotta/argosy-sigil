@@ -222,6 +222,8 @@ typedef struct {
     void                     *open_ctx;
     const char               *root_path;
     const char               *profile;
+    const char *const        *empty_dirs;
+    size_t                    empty_dir_count;
 } sigil_save_request;
 
 typedef struct {

@@ -2,13 +2,14 @@
 /* Collect and restore on the original Xbox. The console keeps every game's
  * saves on its hard drive, in E:\UDATA\<title id>\ and E:\TDATA\<title id>\,
  * and an emulator keeps that drive as one image file. The unit is a zip of
- * the game's two folders as they sit on E:, `UDATA/<id>/...` and
- * `TDATA/<id>/...`, each file with the time the drive has for it: the tree
- * X1 BOX's own save manager exports for a game and takes back
- * (izzy2lost/xemu at 57bc6d6, XboxSaveManager.kt exportZip and importZip).
- * Restore replaces those two folders on the drive and nothing else on it,
- * and writes the image back as the parts that changed where the request
- * can write part of a file, as the whole file where it can't. */
+ * the game's UDATA folder alone, as `<id>/...` (the Argosy Android app's
+ * layout), each file with the time the drive has for it. TDATA is left out
+ * of collect and restore, and a restore leaves it as the drive has it. A
+ * unit that spells the folder `UDATA/<id>/...` is read too, its TDATA
+ * entries ignored. Restore replaces that one folder on the drive and
+ * nothing else on it, and writes the image back as the parts that changed
+ * where the request can write part of a file, as the whole file where it
+ * can't. */
 #include "fatx.h"
 #include "sync_internal.h"
 
@@ -18,7 +19,7 @@
 #define XBOX_ID_MAX     sizeof(((sigil_result *)0)->save_id)
 #define COMPARE_CHUNK   (1u << 20)
 
-static const char *const FOLDERS[] = { "UDATA", "TDATA" };
+static const char *const FOLDERS[] = { "UDATA" };   /* TDATA is not synced */
 #define FOLDER_COUNT (sizeof(FOLDERS) / sizeof(FOLDERS[0]))
 
 /* ---- the game's files ---------------------------------------------------------- */
@@ -244,6 +245,8 @@ static void artifact_of(const sigil_sync_ctx *x, sigil_sync_result *r) {
 
 /* ---- collect ------------------------------------------------------------------- */
 
+static const char *after_segment(const char *name, const char *segment);
+
 int sigil_sync_collect_xbox(sigil_sync_ctx *x, sigil_sync_result *r) {
     char id[XBOX_ID_MAX];
     drive v;
@@ -258,10 +261,21 @@ int sigil_sync_collect_xbox(sigil_sync_ctx *x, sigil_sync_result *r) {
     }
     drive_close(&v);
     if (rc == SIGIL_OK && files.count) {
-        rc = sigil_zip_store(files.items, files.count, &r->data, &r->len);
+        /* The identity is over the names as the drive has them, `UDATA/<id>/...`, as a restore reads a unit's
+         * files; the unit's own names drop the `UDATA/`, and RomM's hash is over those. */
+        rc = files_identity(&files, r->identity_hash);
+        for (size_t i = 0; rc == SIGIL_OK && i < files.count; i++) {
+            char *name = files.items[i].name;
+            const char *bare = after_segment(name, FOLDERS[0]);
+            if (!bare) {
+                rc = SIGIL_ERR_IO;
+                break;
+            }
+            memmove(name, bare, strlen(bare) + 1);
+        }
+        if (rc == SIGIL_OK) rc = sigil_sync_members_hash(files.items, files.count, r->content_hash);
+        if (rc == SIGIL_OK) rc = sigil_zip_store(files.items, files.count, &r->data, &r->len);
         if (rc == SIGIL_OK) rc = sigil_zip_set_stamps(r->data, r->len, files.stamps, files.count);
-        if (rc == SIGIL_OK) rc = files_identity(&files, r->identity_hash);
-        memcpy(r->content_hash, r->identity_hash, sizeof(r->content_hash));
         artifact_of(x, r);
     }
     files_free(&files);
@@ -324,6 +338,21 @@ static int read_unit(const uint8_t *unit, size_t len, const char *id, file_list 
     if (rc == SIGIL_OK && stamp_count != count) rc = SIGIL_ERR_UNSUPPORTED_FORMAT;
     char hash[33] = "";
     if (rc == SIGIL_OK && count) rc = sigil_sync_members_hash(members, count, hash);
+    /* A unit that holds neither UDATA nor TDATA is the one folder of a game's
+     * saves on its own, `<id>/...`, as the Argosy Android app uploaded it
+     * before it used sigil: UDATA's, since it carries TitleMeta.xbx. A unit
+     * with either folder is read as it says. */
+    bool bare = count > 0;
+    for (size_t i = 0; bare && i < count; i++) {
+        char path[sizeof(members[i].name)];
+        snprintf(path, sizeof(path), "%s", members[i].name);
+        for (char *c = path; *c; c++) {
+            if (*c == '\\') *c = '/';
+        }
+        for (size_t f = 0; f < FOLDER_COUNT; f++) {
+            if (after_segment(path, FOLDERS[f])) bare = false;
+        }
+    }
     for (size_t i = 0; rc == SIGIL_OK && i < count; i++) {
         sigil_zip_member *m = &members[i];
         char path[sizeof(m->name)];
@@ -332,8 +361,14 @@ static int read_unit(const uint8_t *unit, size_t len, const char *id, file_list 
             if (*c == '\\') *c = '/';
         }
         for (size_t f = 0; rc == SIGIL_OK && f < FOLDER_COUNT; f++) {
-            const char *in_folder = after_segment(path, FOLDERS[f]);
-            const char *rest = in_folder ? after_segment(in_folder, id) : NULL;
+            const char *rest;
+            if (bare) {
+                if (f != 0) continue;   /* FOLDERS[0] is UDATA */
+                rest = after_segment(path, id);
+            } else {
+                const char *in_folder = after_segment(path, FOLDERS[f]);
+                rest = in_folder ? after_segment(in_folder, id) : NULL;
+            }
             if (!rest) continue;
             char name[SIGIL_SAVE_ENTRY_MAX];
             if (!path_ok(rest) || snprintf(name, sizeof(name), "%s/%s/%s", FOLDERS[f], id, rest) >= (int)sizeof(name)) {

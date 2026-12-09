@@ -60,6 +60,13 @@ int sigil_profile_root_open(const sigil_save_request *req, const sigil_layout_pr
  */
 int sigil_profile_files(const sigil_profile_root *p, const char *profile, sigil_profile_file **out, size_t *count);
 
+/**
+ * The game's empty folders in the request's `empty_dirs`, placed as
+ * sigil_profile_files places files: each one's `entry` is its name in the
+ * unit with a trailing '/'. `*out` is malloc'd.
+ */
+int sigil_profile_dirs(const sigil_profile_root *p, const char *profile, sigil_profile_file **out, size_t *count);
+
 /** Nothing picks a profile and more than one is listed, one of them holding the game's saves. */
 bool sigil_profile_undecided(const sigil_profile_root *p);
 

@@ -118,7 +118,11 @@ int sigil_sync_collect_profiles(sigil_sync_ctx *x, const sigil_layout_profiles *
     size_t n = 0;
     if (rc == SIGIL_OK) rc = sigil_profile_files(&s.root, s.root.profile, &files, &n);
     if (rc != SIGIL_OK) return rc;
-    sigil_zip_member *members = (sigil_zip_member *)calloc(n ? n : 1, sizeof(*members));
+    sigil_profile_file *dirs = NULL;
+    size_t nd = 0;
+    rc = sigil_profile_dirs(&s.root, s.root.profile, &dirs, &nd);
+    if (rc != SIGIL_OK) { free(files); return rc; }
+    sigil_zip_member *members = (sigil_zip_member *)calloc(n + nd ? n + nd : 1, sizeof(*members));
     sigil_named_md5 *parts = (sigil_named_md5 *)calloc(n ? n : 1, sizeof(*parts));
     sigil_named_md5 *raw = (sigil_named_md5 *)calloc(n ? n : 1, sizeof(*raw));
     int *areas = (int *)calloc(n ? n : 1, sizeof(*areas));
@@ -138,8 +142,10 @@ int sigil_sync_collect_profiles(sigil_sync_ctx *x, const sigil_layout_profiles *
         areas[i] = files[i].area;
     }
     if (rc == SIGIL_OK) snprintf(r->maker_profile, sizeof(r->maker_profile), "%s", mixed ? "" : maker);
+    /* Folder entries follow the files; no hash counts them (RomM's skips names ending in '/'). */
+    for (size_t i = 0; i < nd && rc == SIGIL_OK; i++) snprintf(members[n + i].name, sizeof(members[n + i].name), "%s", dirs[i].entry);
     if (rc == SIGIL_OK && n) {
-        rc = sigil_zip_store(members, n, &r->data, &r->len);
+        rc = sigil_zip_store(members, n + nd, &r->data, &r->len);
         identity_of(parts, areas, n, -1, r->identity_hash);
         content_of(raw, n, r->content_hash);
         r->shape = SIGIL_SAVE_SHAPE_FOLDER;
@@ -150,11 +156,12 @@ int sigil_sync_collect_profiles(sigil_sync_ctx *x, const sigil_layout_profiles *
         identity_of(parts, areas, n, AREAS[a], hash);
         rc = sigil_sync_state_put(&x->state, "synced", s.area_keys[a], hash[0] ? hash : NULL);
     }
-    if (members) sigil_zip_members_free(members, n);
+    if (members) sigil_zip_members_free(members, n + nd);
     free(parts);
     free(raw);
     free(areas);
     free(files);
+    free(dirs);
     return rc;
 }
 

@@ -13,6 +13,7 @@
 #define METHOD_STORED  0u
 #define METHOD_DEFLATE 8u
 #define VERSION_20     20u
+#define DOS_ATTR_DIRECTORY 0x10u
 
 void sigil_zip_members_free(sigil_zip_member *members, size_t count) {
     for (size_t i = 0; members && i < count; i++) free(members[i].data);
@@ -68,6 +69,7 @@ int sigil_zip_store(const sigil_zip_member *members, size_t count, uint8_t **out
         sigil_write_le32(h + 20, (uint32_t)m->len);
         sigil_write_le32(h + 24, (uint32_t)m->len);
         sigil_write_le16(h + 28, name);
+        if (m->name[name - 1] == '/') sigil_write_le32(h + 38, DOS_ATTR_DIRECTORY);
         sigil_write_le32(h + 42, offsets[i]);
         memcpy(h + CENTRAL_SIZE, m->name, name);
         n += CENTRAL_SIZE + name;

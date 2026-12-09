@@ -423,7 +423,8 @@ typedef struct {
 
 /**
  * A zip of `members` in the given order, stored uncompressed with fixed
- * times, so the same members always give the same bytes. `*out` is malloc'd.
+ * times, so the same members always give the same bytes. A member whose name
+ * ends in '/' is a folder entry and holds no data. `*out` is malloc'd.
  */
 int sigil_zip_store(const sigil_zip_member *members, size_t count, uint8_t **out, size_t *len);
 

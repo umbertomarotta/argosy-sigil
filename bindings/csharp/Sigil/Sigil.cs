@@ -318,19 +318,26 @@ public static unsafe class Sigil
         return found;
     }
 
-    private static void ListRecursive(string directory, string relative, int depth, List<string> output)
+    // Appends the files under directory to output and each folder with nothing in it to emptyDirs, when given.
+    private static void ListRecursive(string directory, string relative, int depth, List<string> output,
+        List<string>? emptyDirs)
     {
         if (depth == 0)
         {
             return;
         }
-        foreach (string name in EntryNames(directory))
+        string[] names = EntryNames(directory);
+        if (names.Length == 0 && relative.Length > 0 && Directory.Exists(directory))
+        {
+            emptyDirs?.Add(relative);
+        }
+        foreach (string name in names)
         {
             string rel = relative + "/" + name;
             EntryKind(directory, name, out bool isDirectory, out bool isFile);
             if (isDirectory)
             {
-                ListRecursive(Path.Combine(directory, name), rel, depth - 1, output);
+                ListRecursive(Path.Combine(directory, name), rel, depth - 1, output, emptyDirs);
             }
             else if (isFile)
             {
@@ -344,6 +351,22 @@ public static unsafe class Sigil
     /// subfolders. On a layout with profiles whose base sits below root, the subfolders under each such base.
     /// </summary>
     public static IReadOnlyList<string> ListSaveRoot(string root, string layout)
+    {
+        return ListSaveRoot(root, layout, null);
+    }
+
+    /// <summary>
+    /// The folders <see cref="ListSaveRoot(string, string)"/> looks through that hold nothing, root-relative with
+    /// no trailing '/'. Collect gives each one in the game's folders an entry in the unit.
+    /// </summary>
+    public static IReadOnlyList<string> ListEmptyDirs(string root, string layout)
+    {
+        var empty = new List<string>();
+        ListSaveRoot(root, layout, empty);
+        return empty;
+    }
+
+    private static IReadOnlyList<string> ListSaveRoot(string root, string layout, List<string>? emptyDirs)
     {
         var output = new List<string>();
         foreach (string name in EntryNames(root))
@@ -369,7 +392,7 @@ public static unsafe class Sigil
             foreach (string subdir in LayoutSubdirs(layout))
             {
                 string relative = baseFolder.Length > 0 ? baseFolder + "/" + subdir : subdir;
-                ListRecursive(Path.Combine(root, relative), relative, SubdirListDepth, output);
+                ListRecursive(Path.Combine(root, relative), relative, SubdirListDepth, output, emptyDirs);
             }
         }
         return output;
@@ -738,6 +761,10 @@ public static unsafe class Sigil
         var request = (NativeSyncRequest*)a.Alloc((nuint)sizeof(NativeSyncRequest));
         request->struct_version = Native.SYNC_REQUEST_V2;
         FillSaveRequest(a, &request->save, game, core, contentPath, listing, options.Options, root, profile);
+        IReadOnlyList<string> emptyDirs = options.EmptyDirs ??
+            (options.Listing is null ? ListEmptyDirs(root, core) : Array.Empty<string>());
+        request->save.empty_dirs = a.Strings(emptyDirs);
+        request->save.empty_dir_count = (nuint)emptyDirs.Count;
         request->game_ids = a.Strings(gameIds);
         request->game_id_count = (nuint)gameIds.Count;
         request->claimed = a.Strings(claimed);

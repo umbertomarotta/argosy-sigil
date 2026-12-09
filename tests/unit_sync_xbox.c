@@ -526,6 +526,55 @@ static void check_units_from_before(void) {
     xb_free(&before);
 }
 
+/* The Argosy Android app's unit from before sigil: the game's one folder as
+ * `<id>/...`, with no UDATA or TDATA above it. It is UDATA's. */
+static void check_unit_of_the_bare_folder(void) {
+    const char *where = "a unit of the game's bare folder";
+    sigil_zip_member members[4];
+    member(&members[0], "4d530004/TitleMeta.xbx", "TitleName=Halo\r\n");
+    member(&members[1], "4D530004/ABCDEF012345/save.dat", "progress");
+    member(&members[2], "454d0009/1A3F1B2E4ADD/options.sav", "another game's, left alone");
+    member(&members[3], "readme.txt", "not a save");
+    mem_root root = {0};
+    sigil_sync_result *r = NULL;
+    CHECK(restore_members(members, 4, &root, &r) == SIGIL_OK, where, "restore failed");
+    xb_guest after, before;
+    xb_tree tree;
+    second_drive(&before);
+    if (load_drive(&root, DRIVE, &after, &tree, where)) {
+        CHECK(xb_file_is(&after, &tree, "UDATA/4d530004/TitleMeta.xbx", "TitleName=Halo\r\n", 16), where,
+              "the title's meta isn't under UDATA");
+        CHECK(xb_file_is(&after, &tree, "UDATA/4d530004/ABCDEF012345/save.dat", "progress", 8), where,
+              "the save isn't under UDATA");
+        CHECK(!xb_node_at(&tree, "TDATA/4d530004") && !xb_node_at(&tree, "UDATA/454d0009/1A3F1B2E4ADD/options.sav") &&
+                  !xb_node_at(&tree, "readme.txt"),
+              where, "something that isn't the game's save was written");
+        others_intact(&before, &after, "4d530004", where);
+        only_game_changed(&before, &after, "4d530004", where);
+    }
+    xb_tree_free(&tree);
+    sigil_sync_result_free(r);
+    root_free(&root);
+    xb_free(&after);
+    xb_free(&before);
+
+    /* With UDATA or TDATA anywhere in it, the unit is read as it says: a bare folder beside them is left out. */
+    member(&members[0], "UDATA/4d530004/TitleMeta.xbx", "TitleName=Halo\r\n");
+    member(&members[1], "4d530004/ABCDEF012345/save.dat", "bare, left out");
+    memset(&root, 0, sizeof(root));
+    r = NULL;
+    CHECK(restore_members(members, 2, &root, &r) == SIGIL_OK, where, "restore of a mixed unit failed");
+    if (load_drive(&root, DRIVE, &after, &tree, where)) {
+        CHECK(xb_node_at(&tree, "UDATA/4d530004/TitleMeta.xbx") &&
+                  !xb_node_at(&tree, "UDATA/4d530004/ABCDEF012345/save.dat"),
+              where, "a bare folder beside UDATA was taken");
+    }
+    xb_tree_free(&tree);
+    sigil_sync_result_free(r);
+    root_free(&root);
+    xb_free(&after);
+}
+
 /* ---- refusals ----------------------------------------------------------------- */
 
 static void check_refusals(void) {
@@ -1633,6 +1682,7 @@ int main(void) {
         check_restore_blank();
         check_both_ways();
         check_units_from_before();
+        check_unit_of_the_bare_folder();
         check_refusals();
         check_conflict();
         check_images();

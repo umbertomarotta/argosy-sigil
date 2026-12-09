@@ -105,6 +105,8 @@ internal unsafe struct NativeSaveRequest
     public IntPtr open_ctx;
     public byte* root_path;
     public byte* profile;
+    public byte** empty_dirs;
+    public nuint empty_dir_count;
 }
 
 [StructLayout(LayoutKind.Sequential)]

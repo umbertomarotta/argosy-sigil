@@ -416,14 +416,16 @@ static const char *const RYUJINX_SUBDIRS[] = { "bis/user/save", "bis/system/save
  * 00000001/ and 00000001.metadata beside it, both ids all zeros. {save_id} is
  * the title id as those two folders. The title's extdata sits under
  * extdata/00000000/, named by {extdata_id}; a unit may leave it out. The 3DS
- * has no user accounts. Argosy's units from before sigil hold the two folders
- * as data/ and extdata/. */
+ * has no user accounts. A unit holds the two folders as data/ and extdata/
+ * at its root, not under the title id. Units from sigil's earlier releases
+ * hold them under the title id's two folders ({save_id}/data/ and
+ * {save_id}/extdata/): restore still reads those. */
 static const sigil_layout_area CTR_AREAS[] = {
     { "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/title/{save_id}/data/",
-      "{save_id}/data/", SIGIL_SAVE_AREA_DEVICE, false, "data/", false },
+      "data/", SIGIL_SAVE_AREA_DEVICE, false, "{save_id}/data/", false },
     { "sdmc/Nintendo 3DS/00000000000000000000000000000000/00000000000000000000000000000000/extdata/00000000/"
       "{extdata_id}/",
-      "{save_id}/extdata/", SIGIL_SAVE_AREA_DEVICE, false, "extdata/", true },
+      "extdata/", SIGIL_SAVE_AREA_DEVICE, false, "{save_id}/extdata/", true },
 };
 static const sigil_layout_profiles CTR_FOLDERS = {
     "sdmc", 0, NULL, CTR_AREAS, COUNT(CTR_AREAS), NULL, 0, false, false, NULL, NULL, 2,

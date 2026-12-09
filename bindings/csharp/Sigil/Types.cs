@@ -427,6 +427,11 @@ public sealed class SyncOptions
 {
     /// <summary>Root-relative paths; null lists the save root.</summary>
     public IReadOnlyList<string>? Listing { get; init; }
+    /// <summary>
+    /// Root-relative folders that hold nothing, for Collect to record in the unit; null lists them from the save
+    /// root when <c>Listing</c> is null, and none when it is given.
+    /// </summary>
+    public IReadOnlyList<string>? EmptyDirs { get; init; }
     public IReadOnlyDictionary<string, string>? Options { get; init; }
     /// <summary>Every id the game's saves may carry: all discs of a set.</summary>
     public IReadOnlyList<string>? GameIds { get; init; }

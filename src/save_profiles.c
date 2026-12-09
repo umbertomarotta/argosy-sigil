@@ -1093,23 +1093,45 @@ static int by_entry(const void *a, const void *b) {
     return strcmp(((const sigil_profile_file *)a)->entry, ((const sigil_profile_file *)b)->entry);
 }
 
-int sigil_profile_files(const sigil_profile_root *p, const char *profile, sigil_profile_file **out, size_t *count) {
+/* The game's entries of `names`, as files or, with `dirs`, as folders whose
+ * unit names end in '/'. */
+static int place_listed(const sigil_profile_root *p, const char *profile, const char *const *names, size_t n, bool dirs,
+                        sigil_profile_file **out, size_t *count) {
     *count = 0;
-    *out = (sigil_profile_file *)calloc(p->req->listing_count ? p->req->listing_count : 1, sizeof(**out));
+    *out = (sigil_profile_file *)calloc(n ? n : 1, sizeof(**out));
     if (!*out) return SIGIL_ERR_OOM;
-    for (size_t i = 0; i < p->req->listing_count; i++) {
+    for (size_t i = 0; i < n; i++) {
         char base_path[SIGIL_SAVE_PATH_MAX];
         sigil_profile_file *f = &(*out)[*count];
-        if (!p->req->listing[i] || !to_base(p, p->req->listing[i], base_path)) continue;
+        if (!names[i] || !to_base(p, names[i], base_path)) continue;
         const sigil_layout_area *area = area_of(p, profile, base_path, f->entry);
         if (!area) continue;
+        if (dirs) {
+            size_t len = strlen(f->entry);
+            if (len + 2 > sizeof(f->entry)) continue;
+            f->entry[len] = '/';
+            f->entry[len + 1] = '\0';
+        }
         f->area = area->area;
         f->folder = p->row->index ? NULL : area;
-        snprintf(f->path, sizeof(f->path), "%s", p->req->listing[i]);
+        snprintf(f->path, sizeof(f->path), "%s", names[i]);
         (*count)++;
     }
     qsort(*out, *count, sizeof(**out), by_entry);
     return SIGIL_OK;
+}
+
+int sigil_profile_files(const sigil_profile_root *p, const char *profile, sigil_profile_file **out, size_t *count) {
+    return place_listed(p, profile, p->req->listing, p->req->listing_count, false, out, count);
+}
+
+int sigil_profile_dirs(const sigil_profile_root *p, const char *profile, sigil_profile_file **out, size_t *count) {
+    if (!p->req->empty_dirs) {
+        *count = 0;
+        *out = NULL;
+        return SIGIL_OK;
+    }
+    return place_listed(p, profile, p->req->empty_dirs, p->req->empty_dir_count, true, out, count);
 }
 
 static bool holds_game(const sigil_profile_root *p, const char *profile) {

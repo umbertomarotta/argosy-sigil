@@ -90,6 +90,14 @@ Other emulators' Android roots are in [Saves on Android](../saves-on-android.md)
 
 ## Sync
 
+**TDATA is not synced.** The unit is the game's `UDATA` folder alone, written as
+`<id>/...` with no `UDATA` above it, as the Argosy Android app uploads it.
+Collect leaves `TDATA` out, and restore replaces only the game's `UDATA` folder:
+what the drive holds in `TDATA` stays as it is, and `TDATA` entries in a unit are
+ignored. A game that keeps its save in `TDATA` is therefore not carried at all.
+A unit that spells the folder `UDATA/<id>/...` is read too. The rest of this
+section describes the older two-folder unit.
+
 The unit is a zip of the game's two folders as they sit on E:,
 `UDATA/4d530064/...` and `TDATA/4d530064/...`, the folder names spelled
 as the kernel spells them and everything below as the drive has it.
@@ -103,6 +111,11 @@ and `TDATA/<id>/` with each file's time, `importZip` writes them under
 the lowercase id), so one of its exports restores as a unit does. The two
 differ in what they do with a game's files the zip doesn't hold: X1 BOX
 merges and keeps them, sigil's restore replaces the two folders.
+
+A zip with neither `UDATA` nor `TDATA` in it, the game's one folder as
+`<id>/...` (what the Argosy Android app uploaded before it used sigil), is
+read as `UDATA/<id>/...`: that folder carries `TitleMeta.xbx`. A zip with
+either folder is read as it says, and a bare `<id>/` beside them is left out.
 
 Restore replaces the game's two folders with the unit's: what the drive
 holds of them goes, the unit's files are written, each with its time, and

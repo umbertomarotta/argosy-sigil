@@ -1188,8 +1188,8 @@ static void check_3ds(void) {
     make_game(&g, &root, "azahar", "3ds", "00040000/00113200");
     sigil_sync_result *r = NULL;
     expect_rc("3ds collect", collect(&g, &r), SIGIL_OK);
-    if (!unit_has(r, "00040000/00113200/data/00000001/main") || !unit_has(r, "00040000/00113200/data/00000001.metadata") ||
-        !unit_has(r, "00040000/00113200/extdata/00000000/00000001") || !unit_all(r, "00040000/00113200/", NULL, 3)) {
+    if (!unit_has(r, "data/00000001/main") || !unit_has(r, "data/00000001.metadata") ||
+        !unit_has(r, "extdata/00000000/00000001") || !unit_all(r, "", NULL, 3)) {
         fail("3ds collect", "the save, its metadata and its extdata, nothing else");
     }
 
@@ -1207,7 +1207,7 @@ static void check_3ds(void) {
     sigil_sync_result_free(w);
 
     /* A unit without extdata leaves the extdata there alone. */
-    const char *const data_only[] = { "00040000/00113200/data/00000001/main", "newer" };
+    const char *const data_only[] = { "data/00000001/main", "newer" };
     sigil_sync_result *partial = unit_of(data_only, 1);
     g.req.overwrite_local = 1;
     w = NULL;
@@ -1216,7 +1216,7 @@ static void check_3ds(void) {
 
     /* The extdata it kept is no local change against the next such unit. */
     keep_state(&g, w);
-    const char *const data_next[] = { "00040000/00113200/data/00000001/main", "newest" };
+    const char *const data_next[] = { "data/00000001/main", "newest" };
     sigil_sync_result *next = unit_of(data_next, 1);
     g.req.overwrite_local = 0;
     sigil_sync_result *w2 = NULL;

@@ -76,11 +76,12 @@ lowercase hex digits (`00000335`).
 
 ## Sync
 
-The unit is a zip of the title's `data/` folder and its extdata folder
-under the title id's two folders: `00040000/00033500/data/00000001/...`,
-`00040000/00033500/data/00000001.metadata` and
-`00040000/00033500/extdata/...`. Installed content beside them
-(`content/`) stays out. A unit without `extdata/` members leaves the
+The unit is a zip of the title's `data/` folder and its extdata folder,
+with `data/` and `extdata/` at the root of the zip, not under the title
+id's folders: `data/00000001/...`, `data/00000001.metadata` and
+`extdata/...`. Installed content beside them (`content/`) stays out.
+Restore still accepts a unit from earlier sigil releases, whose members
+sit under the title id: `00040000/00033500/data/...`. A unit without `extdata/` members leaves the
 extdata on disk alone, and restore doesn't count that extdata as a local
 change. The rules for folder layouts are in [sync](../sync.md) and
 [profiles](../save-units.md#profiles).
